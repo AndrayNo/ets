@@ -1,0 +1,888 @@
+<!doctype html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Slovenský ETS simulátor: cena uhlíka a ceny elektriny | Andrej Nosko</title>
+<meta name="description" content="Interaktívny model poradia zásluhovosti pre strednú Európu: meňte cenu uhlíka v EÚ (EUA), plynu a uhlia a sledujte hodinové veľkoobchodné ceny elektriny na Slovensku, výrobný mix a emisie po sezónach. Autor: Andrej Nosko.">
+<meta name="author" content="Andrej Nosko">
+<link rel="canonical" href="https://ets.nosko.sk/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="sk_SK">
+<meta property="og:title" content="Slovenský ETS simulátor">
+<meta property="og:description" content="Ako cena uhlíka v EÚ mení veľkoobchodnú cenu elektriny na Slovensku a výrobný mix v strednej Európe. Interaktívny model poradia zásluhovosti.">
+<meta property="og:url" content="https://ets.nosko.sk/">
+<meta property="og:site_name" content="Andrej Nosko">
+<meta name="twitter:card" content="summary">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Slovenský ETS simulátor","url":"https://ets.nosko.sk/","inLanguage":"sk","applicationCategory":"EducationalApplication","operatingSystem":"Any","description":"Interaktívny model poradia zásluhovosti pre strednú Európu: cena uhlíka v EÚ, veľkoobchodné ceny elektriny na Slovensku, výrobný mix a emisie po sezónach.","author":{"@type":"Person","name":"Andrej Nosko","url":"https://www.nosko.sk/"}}</script>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-GJWT7NCLQJ"></script>
+<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-GJWT7NCLQJ');</script>
+<style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#faf9f5;color:#141413}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: control rail on the left (sticky on desktop), results stacked on the right.
+   Reading order on the right: headline, four KPIs, price and supply charts, mix and merit order, season table, winners and losers. */
+:root {
+  --bg: #eceef0; --surface: #fcfcfb; --ink: #0b0b0b; --ink2: #52514e; --muted: #898781;
+  --grid: #e1e0d9; --axis: #c3c2b7; --line: rgba(11,11,11,.12);
+  --accent: #1f4fd8; --accent-ink: #ffffff; --accent-soft: rgba(31,79,216,.10);
+  --c-nuclear: #2a78d6; --c-gas: #eb6834; --c-hydro: #1baf7a; --c-solar: #eda100;
+  --c-imports: #e87ba4; --c-wind: #008300; --c-coal: #4a3aa7; --c-lignite: #e34948;
+  --f-display: 'Bricolage Grotesque', 'Segoe UI', system-ui, sans-serif;
+  --f-body: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --f-mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d0e0f; --surface: #1a1a19; --ink: #ffffff; --ink2: #c3c2b7; --muted: #898781;
+    --grid: #2c2c2a; --axis: #383835; --line: rgba(255,255,255,.12);
+    --accent: #7d9bff; --accent-ink: #0b0b0b; --accent-soft: rgba(125,155,255,.14);
+    --c-nuclear: #3987e5; --c-gas: #d95926; --c-hydro: #199e70; --c-solar: #c98500;
+    --c-imports: #d55181; --c-wind: #008300; --c-coal: #9085e9; --c-lignite: #e66767;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d0e0f; --surface: #1a1a19; --ink: #ffffff; --ink2: #c3c2b7; --muted: #898781;
+  --grid: #2c2c2a; --axis: #383835; --line: rgba(255,255,255,.12);
+  --accent: #7d9bff; --accent-ink: #0b0b0b; --accent-soft: rgba(125,155,255,.14);
+  --c-nuclear: #3987e5; --c-gas: #d95926; --c-hydro: #199e70; --c-solar: #c98500;
+  --c-imports: #d55181; --c-wind: #008300; --c-coal: #9085e9; --c-lignite: #e66767;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.5;
+       padding-inline: 16px; padding-block: 28px 56px; }
+.wrap { max-width: 1280px; margin-inline: auto; }
+h1, h2, h3 { font-family: var(--f-display); text-wrap: balance; margin: 0; letter-spacing: -0.01em; }
+h1 { font-size: clamp(2rem, 4.6vw, 3.1rem); font-weight: 800; line-height: 1.04; }
+h2 { font-size: 1.05rem; font-weight: 600; }
+.eyebrow { font-family: var(--f-mono); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink2); margin: 0 0 10px; }
+.lede { max-width: 62ch; color: var(--ink2); margin: 12px 0 0; font-size: 1.02rem; }
+header.top { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 16px; margin-bottom: 26px; }
+.theme-btn { font: inherit; font-size: 13px; color: var(--ink2); background: transparent; border: 1px solid var(--line); border-radius: 4px; padding: 6px 10px; cursor: pointer; }
+
+.layout { display: grid; grid-template-columns: minmax(0, 310px) minmax(0, 1fr); gap: 28px; align-items: start; }
+@media (max-width: 960px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+
+/* controls */
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 20px 18px; display: flex; flex-direction: column; gap: 22px; }
+@media (min-width: 961px) { .panel { position: sticky; top: 16px; } }
+.ctl label, .ctl .lab { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; font-weight: 600; color: var(--ink); margin-bottom: 6px; }
+.val { font-family: var(--f-mono); font-weight: 500; font-size: 15px; font-variant-numeric: tabular-nums; }
+input[type=range] { width: 100%; accent-color: var(--accent); margin: 4px 0; }
+input[type=range]:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.chip, .seg button { font: inherit; font-size: 13px; background: transparent; color: var(--ink); border: 1px solid var(--line); border-radius: 4px; padding: 5px 9px; cursor: pointer; }
+.chip[aria-pressed="true"], .seg button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.seg button { flex: 1 1 auto; text-align: center; }
+.note { font-size: 12.5px; color: var(--ink2); margin: 0; }
+.reset { align-self: flex-start; font: inherit; font-size: 13px; background: none; border: none; color: var(--accent); cursor: pointer; padding: 0; text-decoration: underline; text-underline-offset: 3px; }
+
+/* results */
+.results { display: flex; flex-direction: column; gap: 26px; min-width: 0; }
+.headline { font-family: var(--f-display); font-size: clamp(1.25rem, 2.4vw, 1.7rem); line-height: 1.25; font-weight: 600; margin: 0; max-width: 40ch; text-wrap: balance; }
+.headline b { font-family: var(--f-mono); font-weight: 500; white-space: nowrap; }
+.kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-block: 1px solid var(--line); }
+@media (max-width: 1100px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.kpi { padding: 14px 16px 14px 0; border-right: 1px solid var(--line); padding-left: 16px; }
+.kpi:first-child { padding-left: 0; }
+.kpi:last-child { border-right: none; }
+@media (max-width: 1100px) { .kpi { padding-left: 0; border-right: none; } .kpi:nth-child(-n+2) { border-bottom: 1px solid var(--line); } .kpi:nth-child(2n) { padding-left: 16px; border-left: 1px solid var(--line); } }
+.kpi .k { font-size: 12.5px; color: var(--ink2); min-height: 2.8em; }
+.kpi .v { font-family: var(--f-mono); font-size: clamp(1.5rem, 2.6vw, 2rem); font-weight: 500; font-variant-numeric: tabular-nums; margin-top: 4px; }
+.kpi .v small { font-size: .5em; color: var(--ink2); margin-left: 3px; }
+.kpi .d { font-family: var(--f-mono); font-size: 12.5px; color: var(--ink2); margin-top: 2px; font-variant-numeric: tabular-nums; }
+
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+@media (max-width: 1100px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 16px 16px 12px; min-width: 0; }
+.card header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px 12px; margin-bottom: 4px; }
+.card .sub { font-size: 12.5px; color: var(--ink2); margin: 0 0 8px; }
+.readout { font-family: var(--f-mono); font-size: 12.5px; color: var(--ink); min-height: 1.5em; margin: 0 0 4px; font-variant-numeric: tabular-nums; }
+.chart { width: 100%; touch-action: pan-y; }
+.chart svg { display: block; max-width: 100%; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; color: var(--ink2); margin: 6px 0 2px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { width: 10px; height: 10px; border-radius: 2px; display: inline-block; flex: none; }
+.sw.line { height: 0; width: 18px; border-top: 2.5px solid var(--accent); border-radius: 0; }
+.sw.dash { height: 0; width: 18px; border-top: 2px dashed var(--ink2); border-radius: 0; }
+.hour-ctl { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+.hour-ctl input { width: 150px; }
+
+.mixlist { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 18px; margin-top: 10px; font-size: 13px; }
+@media (max-width: 520px) { .mixlist { grid-template-columns: minmax(0, 1fr); } }
+.mixrow { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 2px 0; }
+.mixrow .n { font-family: var(--f-mono); font-size: 12.5px; font-variant-numeric: tabular-nums; color: var(--ink2); white-space: nowrap; }
+.mixrow .n b { color: var(--ink); font-weight: 500; }
+
+/* tables */
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+th, td { text-align: right; padding: 7px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; font-variant-numeric: tabular-nums; }
+th:first-child, td:first-child { text-align: left; white-space: normal; min-width: 14em; }
+thead th { font-weight: 600; color: var(--ink2); font-size: 12.5px; }
+td { font-family: var(--f-mono); font-size: 13px; }
+td:first-child { font-family: var(--f-body); font-size: 13.5px; }
+tr.sep td { border-top: 2px solid var(--axis); }
+
+.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; border-top: 1px solid var(--line); }
+@media (max-width: 1100px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .tiles { grid-template-columns: minmax(0, 1fr); } }
+.tile { padding: 14px 16px 16px 0; border-bottom: 1px solid var(--line); }
+.tile h3 { font-size: .95rem; font-weight: 600; margin-bottom: 6px; }
+.tile .big { font-family: var(--f-mono); font-size: 1.05rem; font-variant-numeric: tabular-nums; text-wrap: balance; }
+.tile p { margin: 4px 0 0; font-size: 12.5px; color: var(--ink2); }
+details { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 12px 16px; }
+summary { cursor: pointer; font-weight: 600; }
+details ul { margin: 10px 0 0; padding-left: 1.1em; color: var(--ink2); font-size: 13.5px; }
+details li { margin: 4px 0; }
+.sec-title { margin: 0 0 8px; }
+svg text { font-family: var(--f-mono); font-size: 11.5px; fill: var(--ink2); }
+svg .t-ink { fill: var(--ink); }
+svg .gridline { stroke: var(--grid); stroke-width: 1; }
+svg .axisline { stroke: var(--axis); stroke-width: 1; }
+.site-foot { margin-top: 28px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 13px; color: var(--ink2); display: flex; flex-wrap: wrap; gap: 6px 16px; justify-content: space-between; }
+.site-foot a { color: var(--accent); }
+@media (prefers-reduced-motion: no-preference) { .val, .v { transition: opacity .15s; } }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header class="top">
+    <div>
+      <p class="eyebrow">Model poradia zásluhovosti pre strednú Európu</p>
+      <h1>Slovenský ETS simulátor</h1>
+      <p class="lede">Meňte cenu uhlíka v EÚ a sledujte, ako sa zmení veľkoobchodná cena elektriny na Slovensku a výrobný mix v strednej Európe, po hodinách aj po sezónach. Referenčný prípad je dnešná úroveň približne 82 € za tonu.</p>
+      <noscript><p class="lede">Interaktívny model potrebuje zapnutý JavaScript. Popis predpokladov nájdete nižšie v časti „Ako model funguje a čo vynecháva“.</p></noscript>
+    </div>
+    <button class="theme-btn" id="theme" type="button">Zmeniť vzhľad</button>
+  </header>
+
+  <div class="layout">
+    <aside class="panel" aria-label="Ovládače scenára">
+      <div class="ctl">
+        <div class="lab"><span id="lab-co2">Cena CO₂ (EUA)</span><span class="val" id="v-co2">€82/t</span></div>
+        <input type="range" id="co2" min="0" max="200" step="1" value="82" aria-labelledby="lab-co2">
+        <div class="chips" id="presets" role="group" aria-label="Prednastavené ceny CO₂">
+          <button class="chip" type="button" data-co2="0">ETS zrušený</button>
+          <button class="chip" type="button" data-co2="40">40 €</button>
+          <button class="chip" type="button" data-co2="82">Dnes 82 €</button>
+          <button class="chip" type="button" data-co2="120">120 €</button>
+          <button class="chip" type="button" data-co2="180">180 €</button>
+        </div>
+      </div>
+      <div class="ctl">
+        <div class="lab"><span id="lab-gas">Cena plynu (TTF)</span><span class="val" id="v-gas">€44/MWh</span></div>
+        <input type="range" id="gas" min="15" max="120" step="1" value="44" aria-labelledby="lab-gas">
+      </div>
+      <div class="ctl">
+        <div class="lab"><span id="lab-coal">Čierne uhlie (API2)</span><span class="val" id="v-coal">$130/t</span></div>
+        <input type="range" id="coal" min="60" max="250" step="5" value="130" aria-labelledby="lab-coal">
+      </div>
+      <div class="ctl">
+        <div class="lab"><span>Počasie</span></div>
+        <div class="seg" id="weather" role="group" aria-label="Počasie"></div>
+      </div>
+      <div class="ctl">
+        <div class="lab"><span>Deň zobrazený v grafoch</span></div>
+        <div class="seg" id="season" role="group" aria-label="Deň zobrazený v grafoch"></div>
+      </div>
+      <p class="note">Ceny plynu a uhlia platia pre referenciu aj pre váš scenár, takže každý rozdiel vyplýva z ceny uhlíka. Hodinu vyberiete ukázaním alebo ťuknutím na graf.</p>
+      <button class="reset" id="reset" type="button">Obnoviť všetky ovládače</button>
+    </aside>
+
+    <main class="results">
+      <section>
+        <p class="headline" id="headline"></p>
+      </section>
+      <section class="kpis" id="kpis" aria-label="Ročné výsledky"></section>
+
+      <section class="grid2">
+        <div class="card">
+          <header><h2>Veľkoobchodná cena na Slovensku</h2></header>
+          <p class="sub" id="price-sub"></p>
+          <div class="legend"><span><i class="sw line"></i>Scenár</span><span><i class="sw dash"></i>Referencia, EUA 82 €</span></div>
+          <p class="readout" id="price-readout"></p>
+          <div class="chart" id="c-price"></div>
+        </div>
+        <div class="card">
+          <header><h2>Slovenská ponuka elektriny po hodinách</h2></header>
+          <p class="sub" id="supply-sub"></p>
+          <div class="legend" id="supply-legend"></div>
+          <p class="readout" id="supply-readout"></p>
+          <div class="chart" id="c-supply"></div>
+        </div>
+      </section>
+
+      <section class="grid2">
+        <div class="card">
+          <header><h2>Výrobný mix v strednej Európe</h2></header>
+          <p class="sub" id="mix-sub"></p>
+          <div class="chart" id="c-mix"></div>
+          <div class="mixlist" id="mixlist"></div>
+        </div>
+        <div class="card">
+          <header>
+            <h2>Poradie zásluhovosti v jednej hodine</h2>
+            <div class="hour-ctl"><label for="hour">Hodina</label><input type="range" id="hour" min="0" max="23" step="1" value="18"><span class="val" id="v-hour">18:00</span></div>
+          </header>
+          <p class="sub">Elektrárne sú zoradené od najlacnejšej po najdrahšiu. Cenu určuje posledná, ktorá je potrebná.</p>
+          <p class="readout" id="merit-readout"></p>
+          <div class="chart" id="c-merit"></div>
+          <div class="legend" id="merit-legend"></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <header><h2>Po sezónach</h2></header>
+        <p class="sub">Reprezentatívne dni: zima 90 dní, jar a jeseň 184 dní, leto 91 dní. Veľkoobchodné ceny na Slovensku v €/MWh.</p>
+        <div class="tablewrap" id="seasontable"></div>
+      </section>
+
+      <section>
+        <h2 class="sec-title">Kto získa a kto stratí, za rok</h2>
+        <div class="tiles" id="tiles"></div>
+      </section>
+
+      <details id="hourly">
+        <summary>Hodinové údaje za zvolený deň</summary>
+        <div class="tablewrap" id="hourlytable" style="margin-top:10px"></div>
+      </details>
+
+      <details>
+        <summary>Ako model funguje a čo vynecháva</summary>
+        <ul>
+          <li>Nemecko, Poľsko, Česko, Rakúsko, Maďarsko a Slovensko sú modelované ako jedna prepojená cenová zóna. Slovensko platí regionálnu cenu plus pevný príplatok 10 €/MWh, čo je blízko tomu, o koľko sa v poslednom čase líšilo od nemeckých cien.</li>
+          <li>Elektrárne sú zoradené podľa hraničných nákladov: palivo, CO₂ v cene, ktorú nastavíte, a malé variabilné náklady. Hnedé uhlie, čierne uhlie, plyn aj staršie bloky sú rozdelené do troch účinnostných tried, vďaka čomu má krivka ceny sklon. Pred odstávkami sa počíta s približne 33 GW hnedouhoľných, 30 GW čiernouhoľných a 58 GW plynových zdrojov a s 15 GW špičkových zdrojov a importu.</li>
+          <li>Jadro, biomasa, vodné elektrárne, vietor, slnko a teplárne s kombinovanou výrobou bežia ako prvé. Akumulácia (16 GW, 64 GWh denne) presúva energiu z lacných hodín do drahých a až 12 GW prebytku sa vyvezie za približne nulovú cenu, kým ceny nezačnú klesať do záporných hodnôt.</li>
+          <li>Tri reprezentatívne dni používajú typické zaťaženie, vietor a slnko pre danú sezónu. Víkendy, studené vlny ani viacdňové počasie sa nemodelujú a ročné čísla sú vážené súčty týchto troch dní.</li>
+          <li>Slovenská výroba: 2,4 GW jadra so sezónnou dostupnosťou, prietočné vodné elektrárne, 0,7 GW prečerpávacej elektrárne, 1,5 GW fotovoltiky, plynová kogenerácia a flexibilný plyn a výroba v oceliarňach. Zvyšok sa dováža alebo vyváža za slovenskú cenu.</li>
+          <li>Cena uhlíka sa ruší alebo mení v celej EÚ, nielen na Slovensku. Plyn, uhlie ani spotreba na zmenu nereagujú a žiadne elektrárne sa nezatvárajú ani neotvárajú. Nižšia cena uhlíka by v praxi znížila aj dopyt po plyne a jeho cenu, čo by pokles ešte prehĺbilo.</li>
+          <li>Strata príjmov štátov je hrubé prepočítanie približne 40 mld. € ročných príjmov z ETS podľa ceny uhlíka. Údaje o CO₂ sa týkajú iba výroby elektriny v strednej Európe.</li>
+          <li>Ide o ilustratívny model na skúmanie logiky, nie o prognózu.</li>
+        </ul>
+      </details>
+    </main>
+  </div>
+
+  <footer class="site-foot">
+    <span>Autor: <a href="https://www.nosko.sk/">Andrej Nosko</a> · analytik energetickej bezpečnosti a energetickej politiky EÚ</span>
+    <span><a href="https://scenare.nosko.sk/">Scenáre elektrizačnej sústavy SR</a> · <a href="https://www.nosko.sk/">www.nosko.sk</a></span>
+  </footer>
+</div>
+
+<script>
+const LANG = "sk";
+const T = {"locale": "sk-SK", "eur": "{n} €", "eurM": "{n} mil. €", "eurBn": "{n} mld. €", "perT": "{n} €/t", "perMWh": "{n} €/MWh", "usdT": "{n} $/t", "none": "žiadna", "weather": {"typical": "Typické", "good": "Veterno a slnečno", "bad": "Bezvetrie a zamračené"}, "seasonBtn": {"winter": "Zima", "spring": "Jar / jeseň", "summer": "Leto"}, "seasonMonths": {"winter": "dec. až feb.", "spring": "mar. až máj, sep. až nov.", "summer": "jún až aug."}, "dayName": {"winter": "Zimný deň", "spring": "Jarný alebo jesenný deň", "summer": "Letný deň"}, "dayGen": {"winter": "zimného dňa", "spring": "jarného alebo jesenného dňa", "summer": "letného dňa"}, "headRef": "Toto je referenčný prípad: priemerná veľkoobchodná cena elektriny na Slovensku je za rok {a}. Pohnite posuvníkom a porovnajte.", "headNoEts": "Bez ETS", "headAt": "Pri cene CO₂ {n} €/t", "headBelow": "{c} je priemerná veľkoobchodná cena elektriny na Slovensku za rok {a}, teda o {d} nižšia než referencia ({b}).", "headAbove": "{c} je priemerná veľkoobchodná cena elektriny na Slovensku za rok {a}, teda o {d} vyššia než referencia ({b}).", "vsRef": "oproti referencii", "pts": "p. b.", "uMWh": "€/MWh", "uMtYr": "Mt/rok", "k1": "Priemerná veľkoobchodná cena na Slovensku", "k2": "Podiel čierneho a hnedého uhlia na výrobe v strednej Európe", "k3": "Čistý dovoz Slovenska ako podiel spotreby (záporná hodnota znamená čistý vývoz)", "k4": "CO₂ z výroby elektriny v strednej Európe", "aria_priceChart": "Hodinová veľkoobchodná cena na Slovensku, scenár oproti referencii", "aria_supplyChart": "Slovenská ponuka elektriny podľa zdrojov po hodinách s čiarou spotreby", "aria_mixChart": "Podiely výroby v strednej Európe, referencia oproti scenáru", "aria_meritChart": "Krivka poradia zásluhovosti so značkou zvyšného dopytu", "scenario": "Scenár", "reference": "Referencia", "priceSub": "{day}, € za MWh podľa hodiny dňa. Priemer {a} v scenári, {b} v referencii.", "supplySub": "{day}, GW. Ak stĺpec presahuje čiaru, Slovensko vyváža; ak je pod ňou, rozdiel sa dováža (ružová).", "supplyReadout": "{h}  spotreba {dem} GW  jadro {nuc}  plyn {gas}  fotovoltika {sol}  čistý {net} {nv}", "import": "dovoz", "export": "vývoz", "mixSub": "Podiel na výrobe počas {day}. Vietor a slnko sú po odpočítaní obmedzenia výroby.", "mixNote": "Ľavá hodnota je referencia, tučná je scenár.", "meritAxis": "GW pokrytého zvyšného dopytu", "meritReadout": "{h}  potreba {need} GW z palivových zdrojov (referencia {nref})  cena {p} (referencia {pref})  určuje: {by}", "surplus": "prebytok elektriny, cena blízko nuly", "scarcity": "nedostatok kapacity", "tier": {"lignite": "hnedé uhlie", "coal": "čierne uhlie", "ccgt": "plynový paroplynový blok", "ogt": "staršie plynové zdroje a kogenerácia", "peak": "špičkové zdroje a import"}, "refStack": "Referenčná krivka", "demandHour": "Potreba v tejto hodine", "t_avgScn": "Priemerná cena, scenár", "t_avgRef": "Priemerná cena, referencia", "t_change": "Zmena", "t_high": "Najvyššia hodina, scenár", "t_low": "Najnižšia hodina, scenár", "t_coal": "Podiel čierneho a hnedého uhlia na výrobe, %", "t_imp": "Čistý dovoz SR, % spotreby", "t_int": "Emisná náročnosť výroby v strednej Európe, kg/MWh", "t_intSk": "Emisná náročnosť slovenskej spotreby, kg/MWh", "year": "Rok", "tl1": "Slovenskí prevádzkovatelia jadrových elektrární", "tl1t": "Tržby pri trhových cenách (dosiahnutá cena {cap} €/MWh, referencia {rcap}), {d} ročne. Pred zohľadnením zabezpečenia a zmlúv.", "tl2": "Priemyselný odberateľ s pásmovým odberom 100 MW", "tl2t": "Ročné náklady na energiu, {d}. Do tohto rozsahu patria veľkí slovenskí odberatelia, napríklad oceliari.", "tl3": "Domácnosti, len veľkoobchodná zložka", "tl3t": "Zmena veľkoobchodnej ceny energie na kWh pri plnom prenesení. Sieťové poplatky, dane a zmluvy s fixnou cenou ju zmierňujú.", "cKwh": "c/kWh", "tl4": "Majitelia hnedouhoľných elektrární v strednej Európe", "tl4t": "Marža nad variabilnými nákladmi za rok. Medzi majiteľov patria PGE, LEAG a EPH, ČEZ a Sev.en.", "tl5": "Majitelia čiernouhoľných elektrární v strednej Európe", "tl5t": "Marža nad variabilnými nákladmi za rok.", "tl6": "Rozpočty EÚ a národných vlád", "tl6t": "Hrubé škálovanie príjmov z dražieb ETS podľa ceny uhlíka pri nezmenených objemoch.", "fromTo": "z {a} na {b}", "about": "približne", "hCols": ["Hodina", "Cena, scenár", "Cena, referencia", "Spotreba, GW", "Jadro", "Plyn", "Voda a ostatné", "Fotovoltika", "Čistý dovoz"], "netImports": "Čistý dovoz", "hydroOther": "Voda a biomasa", "demandPump": "Spotreba vrátane čerpania", "e_nuclear": "Jadro", "e_gas": "Plyn", "e_hydro": "Voda a biomasa", "e_solar": "Fotovoltika", "e_peak": "Špičkové zdroje a import", "e_wind": "Vietor", "e_coal": "Čierne uhlie", "e_lignite": "Hnedé uhlie"};
+/* ------------------------------------------------------------------
+   Slovak ETS Sandbox: hourly merit-order model (illustrative)
+   Region = coupled Central Europe (DE, PL, CZ, AT, HU, SK) as one price zone.
+   Slovakia is a price taker with a small premium over the regional price.
+   Three representative days (winter, spring/autumn, summer) weighted to 365 days.
+------------------------------------------------------------------- */
+
+const EUR_USD = 1.17;
+const COAL_MWH_TH_PER_T = 6.98;   // 6000 kcal/kg hard coal
+const SK_BASIS = 10;              // EUR/MWh premium of SK over the regional price
+const SINK_GW = 12;               // surplus absorbed by exports to neighbours at ~0 EUR
+const SCARCITY = 350;             // EUR/MWh when all capacity is exhausted
+const REF_CO2 = 82;               // reference EUA price, EUR/t
+
+const FLEET = {                   // installed / available GW, Central Europe aggregate (approx. 2026)
+  nuclear: 8.5, bio: 8, wind: 88, solar: 143,
+  lignite: 33, coal: 30, ccgt: 46, ogt: 12, peak: 15
+};
+
+const STORAGE = { power: 16, energy: 64, eta: 0.8 };   // batteries + pumped hydro, daily
+
+const SK = {
+  nuclear: 2.42, solar: 1.5, flexGas: 0.5, industrial: 0.15, bio: 0.28,
+  pumpedGW: 0.735, pumpedGenH: 4, pumpedPumpH: 5, pumpedEta: 0.8
+};
+
+const SEASONS = [
+  { id: 'winter', label: 'Winter', sub: 'Dec to Feb', days: 90,
+    loadAvg: 108, hydro: 6, solarPeak: 0.16, rise: 8, set: 16, windCF: 0.30,
+    avail: { nuclear: 0.93, lignite: 0.90, coal: 0.88, ccgt: 0.92, ogt: 0.85 },
+    chpCoal: 6, chpGas: 8, skLoadAvg: 3.6, skNuc: 0.86, skRor: 0.30, skChp: 0.30,
+    shape: [0.86,0.84,0.83,0.83,0.85,0.90,0.98,1.05,1.07,1.06,1.05,1.05,1.04,1.02,1.02,1.04,1.09,1.14,1.14,1.10,1.04,0.98,0.93,0.89] },
+  { id: 'spring', label: 'Spring / autumn', sub: 'Mar to May, Sep to Nov', days: 184,
+    loadAvg: 94, hydro: 9, solarPeak: 0.42, rise: 6.5, set: 18.5, windCF: 0.23,
+    avail: { nuclear: 0.88, lignite: 0.85, coal: 0.85, ccgt: 0.90, ogt: 0.85 },
+    chpCoal: 4, chpGas: 5, skLoadAvg: 3.2, skNuc: 0.76, skRor: 0.45, skChp: 0.20,
+    shape: [0.85,0.83,0.82,0.82,0.84,0.90,0.98,1.04,1.07,1.08,1.08,1.07,1.05,1.04,1.04,1.05,1.07,1.10,1.11,1.09,1.04,0.98,0.93,0.88] },
+  { id: 'summer', label: 'Summer', sub: 'Jun to Aug', days: 91,
+    loadAvg: 90, hydro: 10, solarPeak: 0.60, rise: 5, set: 21, windCF: 0.15,
+    avail: { nuclear: 0.85, lignite: 0.80, coal: 0.80, ccgt: 0.88, ogt: 0.85 },
+    chpCoal: 2, chpGas: 3, skLoadAvg: 2.95, skNuc: 0.72, skRor: 0.45, skChp: 0.12,
+    shape: [0.86,0.84,0.82,0.82,0.83,0.87,0.93,1.00,1.05,1.08,1.10,1.11,1.10,1.10,1.10,1.10,1.09,1.08,1.07,1.06,1.03,0.98,0.93,0.89] }
+];
+
+const WEATHER = {
+  typical: { label: 'Typical', wind: 1.0, solar: 1.0 },
+  good:    { label: 'Windy and sunny', wind: 1.6, solar: 1.25 },
+  bad:     { label: 'Calm and overcast', wind: 0.25, solar: 0.45 }
+};
+
+function mean(a) { return a.reduce((x, y) => x + y, 0) / a.length; }
+
+function solarCF(h, s) {
+  const t = h + 0.5;
+  if (t <= s.rise || t >= s.set) return 0;
+  const x = (t - s.rise) / (s.set - s.rise);
+  return s.solarPeak * Math.pow(Math.sin(Math.PI * x), 1.4);
+}
+function windCF(h, s) {
+  return Math.min(0.9, s.windCF * (1 + 0.10 * Math.cos(2 * Math.PI * (h - 3) / 24)));
+}
+
+/* marginal costs, EUR per MWh of electricity */
+function unitCosts(par) {
+  const coalFuel = (par.coalUsd / EUR_USD) / COAL_MWH_TH_PER_T;   // EUR/MWh thermal
+  const co2 = par.co2;
+  const lignite = { id: 'lignite', label: 'Lignite', ef: 1.01, mc: 13 + 1.01 * co2 };
+  const coal    = { id: 'coal',    label: 'Hard coal', ef: 0.85, mc: coalFuel / 0.40 + 3 + 0.85 * co2 };
+  const ccgt    = { id: 'ccgt',    label: 'Gas CCGT', ef: 0.36, mc: par.gas / 0.56 + 3 + 0.36 * co2 };
+  const ogt     = { id: 'ogt',     label: 'Older gas and CHP', ef: 0.53, mc: par.gas / 0.38 + 4 + 0.53 * co2 };
+  const peak    = { id: 'peak',    label: 'Peakers and imports', ef: 0.53, mc: ogt.mc + 30 };
+  return { lignite, coal, ccgt, ogt, peak };
+}
+
+const VINTAGES = {
+  lignite: [[0.92, 0.30], [1.00, 0.40], [1.10, 0.30]],
+  coal:    [[0.92, 0.30], [1.00, 0.40], [1.10, 0.30]],
+  ccgt:    [[0.90, 0.30], [1.00, 0.40], [1.12, 0.30]],
+  ogt:     [[0.90, 0.30], [1.00, 0.40], [1.15, 0.30]],
+  peak:    [[1.00, 1.00]]
+};
+
+function buildStack(season, c) {
+  const a = season.avail;
+  const caps = { lignite: FLEET.lignite * a.lignite, coal: FLEET.coal * a.coal - season.chpCoal,
+                 ccgt: FLEET.ccgt * a.ccgt - season.chpGas, ogt: FLEET.ogt * a.ogt, peak: FLEET.peak };
+  const tiers = [];
+  Object.keys(c).forEach(k => {
+    VINTAGES[k].forEach(([f, share]) => {
+      tiers.push({ id: k, label: c[k].label, ef: c[k].ef * f, mc: c[k].mc * f, cap: caps[k] * share });
+    });
+  });
+  tiers.sort((x, y) => x.mc - y.mc);
+  let start = 0;
+  tiers.forEach(t => { t.start = start; t.end = start + t.cap; start = t.end; });
+  return { tiers, total: start };
+}
+
+function priceAt(R, st) {
+  if (R <= 0) {
+    const s = -R;
+    return s <= SINK_GW ? 1 : Math.max(-80, -2 * (s - SINK_GW));
+  }
+  for (const t of st.tiers) if (R <= t.end) return t.mc;
+  return SCARCITY;
+}
+
+function runStorage(R0, st) {
+  const n = 24, ch = new Array(n).fill(0), dc = new Array(n).fill(0);
+  const step = 1;
+  let used = 0;
+  const pr = h => priceAt(R0[h] + ch[h] - dc[h], st);
+  for (let it = 0; it < 400 && used + step <= STORAGE.energy; it++) {
+    let lo = -1, hi = -1, plo = Infinity, phi = -Infinity;
+    for (let h = 0; h < n; h++) {
+      const p = pr(h);
+      if (ch[h] + step <= STORAGE.power && dc[h] < 1e-9 && p < plo) { plo = p; lo = h; }
+      if (dc[h] + step * STORAGE.eta <= STORAGE.power && ch[h] < 1e-9 && p > phi) { phi = p; hi = h; }
+    }
+    if (lo < 0 || hi < 0 || lo === hi) break;
+    if (phi * STORAGE.eta <= plo + 1) break;
+    ch[lo] += step; dc[hi] += step * STORAGE.eta; used += step;
+  }
+  return { ch, dc };
+}
+
+function runDay(season, par, weather) {
+  const w = WEATHER[weather];
+  const norm = mean(season.shape);
+  const L = season.shape.map(x => x / norm * season.loadAvg);
+  const nuc = FLEET.nuclear * season.avail.nuclear;
+  const c = unitCosts(par);
+  const st = buildStack(season, c);
+  const wind = [], solar = [], R0 = [];
+  for (let h = 0; h < 24; h++) {
+    wind.push(FLEET.wind * windCF(h, season) * w.wind);
+    solar.push(FLEET.solar * solarCF(h, season) * w.solar);
+    R0.push(L[h] - nuc - FLEET.bio - season.hydro - season.chpCoal - season.chpGas - wind[h] - solar[h]);
+  }
+  const sto = runStorage(R0, st);
+  const day = { season: season.id, costs: c, stack: st, load: L, wind: [], solar: [], R: [], price: [],
+                charge: sto.ch, discharge: sto.dc, curtail: [], sink: [], thermal: [], co2: [], intensity: [],
+                nuc, bio: FLEET.bio, hydro: season.hydro, chpCoal: season.chpCoal, chpGas: season.chpGas, genTotal: [], margin: [] };
+  for (let h = 0; h < 24; h++) {
+    const R = R0[h] + sto.ch[h] - sto.dc[h];
+    const th = { lignite: 0, coal: 0, ccgt: 0, ogt: 0, peak: 0, scarcity: 0 };
+    const mg = { lignite: 0, coal: 0 };
+    const price = priceAt(R, st);
+    let curtail = 0, sink = 0, wUsed = wind[h], sUsed = solar[h];
+    let co2 = season.chpCoal * 0.85 + season.chpGas * 0.36;
+    if (R <= 0) {
+      const surplus = -R;
+      sink = Math.min(surplus, SINK_GW);
+      curtail = Math.max(0, surplus - SINK_GW);
+      const cs = Math.min(curtail, sUsed); sUsed -= cs;
+      wUsed -= (curtail - cs);
+    } else {
+      let rem = R;
+      for (const t of st.tiers) {
+        const g = Math.min(rem, t.cap);
+        th[t.id] += g; co2 += g * t.ef; rem -= g;
+        if (t.id === 'lignite' || t.id === 'coal') mg[t.id] += g * Math.max(0, price - t.mc);
+        if (rem <= 1e-9) break;
+      }
+      if (rem > 1e-9) { th.scarcity = rem; co2 += rem * 0.53; }
+    }
+    const gen = nuc + FLEET.bio + season.hydro + season.chpCoal + season.chpGas + wUsed + sUsed +
+                th.lignite + th.coal + th.ccgt + th.ogt + th.peak + th.scarcity;
+    day.R.push(R); day.price.push(price); day.curtail.push(curtail); day.sink.push(sink);
+    day.wind.push(wUsed); day.solar.push(sUsed); day.thermal.push(th); day.co2.push(co2); day.margin.push(mg);
+    day.genTotal.push(gen); day.intensity.push(co2 / gen);
+  }
+  return day;
+}
+
+function runSK(season, day, par, weather) {
+  const w = WEATHER[weather];
+  const norm = mean(season.shape);
+  const n = 24;
+  const load = season.shape.map(x => x / norm * season.skLoadAvg);
+  const skp = day.price.map(p => p > 0 ? p + SK_BASIS : p);
+  const gasMc = day.costs.ccgt.mc;
+  const out = { load, price: skp, nuclear: [], hydro: [], solar: [], bio: [], gas: [], industrial: [],
+                pumpGen: [], pump: [], net: [], co2Direct: [], co2Import: [] };
+  // pumped storage: top hours generate, bottom hours pump
+  const idx = [...Array(n).keys()].sort((a, b) => skp[a] - skp[b]);
+  const pumpH = idx.slice(0, SK.pumpedPumpH), genH = idx.slice(n - SK.pumpedGenH);
+  const avgGen = mean(genH.map(h => skp[h])), avgPump = mean(pumpH.map(h => skp[h]));
+  const usePumped = avgGen * SK.pumpedEta > avgPump + 5;
+  for (let h = 0; h < n; h++) {
+    const nuc = SK.nuclear * season.skNuc;
+    const sol = SK.solar * solarCF(h, season) * w.solar;
+    const flex = skp[h] > gasMc ? SK.flexGas : 0;
+    const gas = season.skChp + flex;
+    const pg = usePumped && genH.includes(h) ? SK.pumpedGW : 0;
+    const pp = usePumped && pumpH.includes(h) ? SK.pumpedGW : 0;
+    const gen = nuc + season.skRor + pg + sol + SK.bio + SK.industrial + gas;
+    const net = load[h] + pp - gen;
+    out.nuclear.push(nuc); out.hydro.push(season.skRor); out.pumpGen.push(pg); out.pump.push(pp);
+    out.solar.push(sol); out.bio.push(SK.bio); out.industrial.push(SK.industrial); out.gas.push(gas);
+    out.net.push(net);
+    out.co2Direct.push(gas * 0.32 + SK.industrial * 0.9);
+    out.co2Import.push(Math.max(0, net) * day.intensity[h]);
+  }
+  out.usePumped = usePumped;
+  return out;
+}
+
+const SRC = ['nuclear', 'hydro', 'bio', 'wind', 'solar', 'lignite', 'coal', 'gas', 'peak'];
+
+function run(par, weather) {
+  const res = { seasons: [], par, weather };
+  const A = { skPriceSum: 0, nucGWh: 0, nucRev: 0, loadGWh: 0, netImpGWh: 0, regCO2: 0, regGen: 0, regThermalCC: 0,
+              ligniteMargin: 0, coalMargin: 0, skCO2: 0, skImpCO2: 0, minP: Infinity, maxP: -Infinity,
+              mix: Object.fromEntries(SRC.map(k => [k, 0])) };
+  SEASONS.forEach(s => {
+    const day = runDay(s, par, weather);
+    const sk = runSK(s, day, par, weather);
+    const D = { id: s.id, label: s.label, day, sk, days: s.days };
+    D.avgPrice = mean(sk.price); D.maxPrice = Math.max(...sk.price); D.minPrice = Math.min(...sk.price);
+    D.regionAvgPrice = mean(day.price);
+    const mix = Object.fromEntries(SRC.map(k => [k, 0]));
+    let genSum = 0, co2 = 0, lm = 0, cm = 0;
+    for (let h = 0; h < 24; h++) {
+      const th = day.thermal[h];
+      mix.nuclear += day.nuc; mix.hydro += day.hydro; mix.bio += day.bio;
+      mix.wind += day.wind[h]; mix.solar += day.solar[h];
+      mix.lignite += th.lignite; mix.coal += th.coal + day.chpCoal; mix.gas += th.ccgt + th.ogt + day.chpGas;
+      mix.peak += th.peak + th.scarcity;
+      genSum += day.genTotal[h]; co2 += day.co2[h];
+      lm += day.margin[h].lignite; cm += day.margin[h].coal;
+    }
+    D.mix = mix; D.genSum = genSum; D.co2 = co2;                       // GWh and kt per day
+    D.fossilCoalShare = (mix.lignite + mix.coal) / genSum;
+    D.intensity = co2 / genSum * 1000;                                  // kg/MWh
+    const loadSum = sum(sk.load);
+    D.skLoad = loadSum; D.skNetImp = sum(sk.net);
+    D.skImportShare = D.skNetImp / loadSum;
+    D.nucRev = 0; D.nucGWh = 0;
+    for (let h = 0; h < 24; h++) { D.nucRev += sk.nuclear[h] * sk.price[h]; D.nucGWh += sk.nuclear[h]; }
+    D.skCO2 = sum(sk.co2Direct) + 0; D.skImpCO2 = sum(sk.co2Import);
+    // annual accumulators
+    const d = s.days;
+    A.skPriceSum += sum(sk.price) * d;
+    A.nucGWh += D.nucGWh * d; A.nucRev += D.nucRev * d;
+    A.loadGWh += loadSum * d; A.netImpGWh += D.skNetImp * d;
+    A.regCO2 += co2 * d; A.regGen += genSum * d;
+    A.ligniteMargin += lm * d; A.coalMargin += cm * d;
+    A.skCO2 += D.skCO2 * d; A.skImpCO2 += D.skImpCO2 * d;
+    A.minP = Math.min(A.minP, D.minPrice); A.maxP = Math.max(A.maxP, D.maxPrice);
+    SRC.forEach(k => { A.mix[k] += mix[k] * d; });
+    res.seasons.push(D);
+  });
+  const year = {
+    avgPrice: A.skPriceSum / (24 * 365),
+    nucCapture: A.nucRev / A.nucGWh,
+    nucRevenueM: A.nucRev / 1000,                    // GWh x EUR/MWh / 1000 = M EUR
+    skImportShare: A.netImpGWh / A.loadGWh,
+    regCO2Mt: A.regCO2 / 1000,                       // kt -> Mt
+    regIntensity: A.regCO2 / A.regGen * 1000,
+    ligniteMarginBn: A.ligniteMargin / 1e6 ,         // GWh x EUR/MWh = k EUR ... see note
+    coalMarginBn: A.coalMargin / 1e6,
+    coalShare: (A.mix.lignite + A.mix.coal) / A.regGen,
+    mixShare: Object.fromEntries(SRC.map(k => [k, A.mix[k] / A.regGen])),
+    skCO2Mt: A.skCO2 / 1000,
+    skConsumptionIntensity: (A.skCO2 + A.skImpCO2) / A.loadGWh * 1000, // kg/MWh
+    minP: A.minP, maxP: A.maxP,
+    stateRevenueBn: 40 * par.co2 / REF_CO2
+  };
+  // unit check: GWh * EUR/MWh = 1000 MWh * EUR/MWh = 1000 EUR -> /1e6 gives billion EUR
+  res.year = year;
+  return res;
+}
+
+function sum(a) { return a.reduce((x, y) => x + y, 0); }
+
+if (typeof module !== 'undefined') {
+  module.exports = { run, runDay, unitCosts, buildStack, priceAt, SEASONS, WEATHER, FLEET, SK, SRC, REF_CO2, SK_BASIS, SINK_GW, STORAGE };
+}
+
+(function () {
+'use strict';
+const $ = s => document.querySelector(s);
+const DEF = { co2: 82, gas: 44, coalUsd: 130, weather: 'typical', season: 'winter', hour: 18 };
+let S = Object.assign({}, DEF);
+let ref, scn;
+document.documentElement.lang = LANG;
+
+const MINUS = '−';
+/* number and money formatting, per language */
+function tp(key, vars) {
+  let s = T[key];
+  if (vars) Object.keys(vars).forEach(k => { s = s.split('{' + k + '}').join(vars[k]); });
+  return s;
+}
+function f(x, d) {
+  d = d || 0;
+  const r = Number(Math.abs(x).toFixed(d));
+  const s = r.toLocaleString(T.locale, { minimumFractionDigits: d, maximumFractionDigits: d });
+  return (x < 0 && r !== 0 ? MINUS : '') + s;
+}
+function sgn(x, d) { d = d || 0; const r = Number(Math.abs(x).toFixed(d)); return r === 0 ? '0' : (x > 0 ? '+' : MINUS) + f(Math.abs(x), d); }
+function eur(x, d) { return (x < 0 ? MINUS : '') + tp('eur', { n: f(Math.abs(x), d) }); }
+function eurM(x, d) { return (x < 0 ? MINUS : '') + tp('eurM', { n: f(Math.abs(x), d) }); }
+function eurBn(x, d) { return (x < 0 ? MINUS : '') + tp('eurBn', { n: f(Math.abs(x), d) }); }
+function signedEurM(x, d) { const r = Number(Math.abs(x).toFixed(d || 0)); if (r === 0) return eurM(0, d); return (x > 0 ? '+' : MINUS) + tp('eurM', { n: f(Math.abs(x), d) }); }
+function hh(h) { return (h < 10 ? '0' : '') + h + ':00'; }
+function seasonIdx() { return SEASONS.findIndex(s => s.id === S.season); }
+
+const ENT = {
+  nuclear: { n: T.e_nuclear, c: 'var(--c-nuclear)' },
+  gas:     { n: T.e_gas, c: 'var(--c-gas)' },
+  hydro:   { n: T.e_hydro, c: 'var(--c-hydro)' },
+  solar:   { n: T.e_solar, c: 'var(--c-solar)' },
+  peak:    { n: T.e_peak, c: 'var(--c-imports)' },
+  wind:    { n: T.e_wind, c: 'var(--c-wind)' },
+  coal:    { n: T.e_coal, c: 'var(--c-coal)' },
+  lignite: { n: T.e_lignite, c: 'var(--c-lignite)' }
+};
+const REGION_ORDER = ['nuclear', 'gas', 'hydro', 'solar', 'peak', 'wind', 'coal', 'lignite'];
+const SK_ORDER = ['nuclear', 'gas', 'hydro', 'solar', 'peak'];
+
+function compute() {
+  ref = run({ co2: REF_CO2, gas: S.gas, coalUsd: S.coalUsd }, S.weather);
+  scn = run({ co2: S.co2, gas: S.gas, coalUsd: S.coalUsd }, S.weather);
+}
+function niceTicks(min, max, n) {
+  const span = Math.max(1e-9, max - min);
+  const raw = span / n;
+  const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const r = raw / mag;
+  const step = (r < 1.5 ? 1 : r < 3 ? 2 : r < 7 ? 5 : 10) * mag;
+  const lo = Math.floor(min / step) * step, hi = Math.ceil(max / step) * step;
+  const t = [];
+  for (let v = lo; v <= hi + step / 2; v += step) t.push(Math.round(v * 1e6) / 1e6);
+  return t;
+}
+function width(el) { return Math.max(260, Math.floor(el.clientWidth || 520)); }
+function hourFromEvent(e, el, m) {
+  const r = el.getBoundingClientRect();
+  const w = r.width - m.l - m.r;
+  return Math.max(0, Math.min(23, Math.floor((e.clientX - r.left - m.l) / w * 24)));
+}
+
+/* ---------------- controls ---------------- */
+function buildControls() {
+  const wb = $('#weather');
+  Object.keys(WEATHER).forEach(k => {
+    const b = document.createElement('button'); b.type = 'button'; b.dataset.k = k; b.textContent = T.weather[k];
+    b.addEventListener('click', () => { S.weather = k; update(); });
+    wb.appendChild(b);
+  });
+  const sb = $('#season');
+  SEASONS.forEach(s => {
+    const b = document.createElement('button'); b.type = 'button'; b.dataset.k = s.id; b.textContent = T.seasonBtn[s.id]; b.title = T.seasonMonths[s.id];
+    b.addEventListener('click', () => { S.season = s.id; update(); });
+    sb.appendChild(b);
+  });
+  $('#co2').addEventListener('input', e => { S.co2 = +e.target.value; update(); });
+  $('#gas').addEventListener('input', e => { S.gas = +e.target.value; update(); });
+  $('#coal').addEventListener('input', e => { S.coalUsd = +e.target.value; update(); });
+  $('#hour').addEventListener('input', e => { setHour(+e.target.value); });
+  document.querySelectorAll('#presets .chip').forEach(b => b.addEventListener('click', () => { S.co2 = +b.dataset.co2; update(); }));
+  $('#reset').addEventListener('click', () => { S = Object.assign({}, DEF); update(); });
+  $('#theme').addEventListener('click', () => {
+    const root = document.documentElement;
+    const dark = root.getAttribute('data-theme') === 'dark' ||
+      (!root.getAttribute('data-theme') && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    root.setAttribute('data-theme', dark ? 'light' : 'dark');
+  });
+}
+function syncControls() {
+  $('#co2').value = S.co2; $('#gas').value = S.gas; $('#coal').value = S.coalUsd; $('#hour').value = S.hour;
+  $('#v-co2').textContent = S.co2 === 0 ? T.none : tp('perT', { n: S.co2 });
+  $('#v-gas').textContent = tp('perMWh', { n: S.gas });
+  $('#v-coal').textContent = tp('usdT', { n: S.coalUsd });
+  $('#v-hour').textContent = hh(S.hour);
+  document.querySelectorAll('#presets .chip').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.co2 === S.co2)));
+  document.querySelectorAll('#weather button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.k === S.weather)));
+  document.querySelectorAll('#season button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.k === S.season)));
+}
+
+/* ---------------- headline and KPIs ---------------- */
+function renderHeadline() {
+  const a = scn.year.avgPrice, b = ref.year.avgPrice, d = a - b;
+  let txt;
+  if (Math.abs(d) < 0.05) {
+    txt = tp('headRef', { a: '<b>' + eur(a) + '/MWh</b>' });
+  } else {
+    const co2txt = S.co2 === 0 ? T.headNoEts : tp('headAt', { n: S.co2 });
+    txt = tp(d < 0 ? 'headBelow' : 'headAbove', { c: co2txt, a: '<b>' + eur(a) + '/MWh</b>', d: '<b>' + eur(Math.abs(d)) + '</b>', b: eur(b) });
+  }
+  $('#headline').innerHTML = txt;
+}
+function renderKPIs() {
+  const y = scn.year, r = ref.year;
+  const vs = T.vsRef;
+  const rows = [
+    { k: T.k1, v: f(y.avgPrice), u: T.uMWh, d: sgn(y.avgPrice - r.avgPrice) + ' ' + T.uMWh + ' ' + vs },
+    { k: T.k2, v: f(y.coalShare * 100, 1), u: '%', d: sgn((y.coalShare - r.coalShare) * 100, 1) + ' ' + T.pts + ' ' + vs },
+    { k: T.k3, v: f(y.skImportShare * 100, 1), u: '%', d: sgn((y.skImportShare - r.skImportShare) * 100, 1) + ' ' + T.pts + ' ' + vs },
+    { k: T.k4, v: f(y.regCO2Mt), u: T.uMtYr, d: sgn(y.regCO2Mt - r.regCO2Mt) + ' Mt (' + sgn((y.regCO2Mt / r.regCO2Mt - 1) * 100) + '%) ' + vs }
+  ];
+  $('#kpis').innerHTML = rows.map(x => `<div class="kpi"><div class="k">${x.k}</div><div class="v">${x.v}<small>${x.u}</small></div><div class="d">${x.d}</div></div>`).join('');
+}
+
+/* ---------------- price chart ---------------- */
+function renderPrice() {
+  const el = $('#c-price'), idx = seasonIdx();
+  const w = width(el), h = 256, m = { l: 44, r: 10, t: 18, b: 26 };
+  const D = scn.seasons[idx], R = ref.seasons[idx];
+  const all = D.sk.price.concat(R.sk.price, [0]);
+  const t = niceTicks(Math.min(...all), Math.max(...all), 5);
+  const y0 = t[0], y1 = t[t.length - 1];
+  const X = x => m.l + x / 24 * (w - m.l - m.r), Y = v => m.t + (1 - (v - y0) / (y1 - y0)) * (h - m.t - m.b);
+  const step = arr => arr.map((v, i) => (i === 0 ? 'M' : 'L') + X(i).toFixed(1) + ' ' + Y(v).toFixed(1) + ' L' + X(i + 1).toFixed(1) + ' ' + Y(v).toFixed(1)).join(' ');
+  let s = '';
+  t.forEach(v => { s += `<line class="${v === 0 ? 'axisline' : 'gridline'}" x1="${m.l}" x2="${w - m.r}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${m.l - 6}" y="${Y(v) + 4}" text-anchor="end">${f(v)}</text>`; });
+  for (let i = 0; i <= 24; i += 3) s += `<text x="${X(i)}" y="${h - 6}" text-anchor="${i === 0 ? 'start' : i === 24 ? 'end' : 'middle'}">${i === 24 ? '24' : (i < 10 ? '0' : '') + i}</text>`;
+  s += `<rect x="${X(S.hour)}" y="${m.t}" width="${X(1) - X(0)}" height="${h - m.t - m.b}" fill="var(--accent)" opacity=".12"/>`;
+  s += `<path d="${step(R.sk.price)}" fill="none" stroke="var(--ink2)" stroke-width="2" stroke-dasharray="5 4"/>`;
+  s += `<path d="${step(D.sk.price)}" fill="none" stroke="var(--accent)" stroke-width="2.5"/>`;
+  const cx = X(S.hour + 0.5);
+  s += `<circle cx="${cx}" cy="${Y(R.sk.price[S.hour])}" r="4.5" fill="var(--surface)" stroke="var(--ink2)" stroke-width="2"/>`;
+  s += `<circle cx="${cx}" cy="${Y(D.sk.price[S.hour])}" r="4.5" fill="var(--accent)" stroke="var(--surface)" stroke-width="2"/>`;
+  s += `<text x="${m.l - 6}" y="9" text-anchor="end">${T.uMWh}</text>`;
+  el.innerHTML = `<svg width="${w}" height="${h}" role="img" aria-label="${T.aria_priceChart}">${s}</svg>`;
+  el._m = m;
+  $('#price-sub').textContent = tp('priceSub', { day: T.dayName[S.season], a: eur(D.avgPrice), b: eur(R.avgPrice) });
+  $('#price-readout').textContent = `${hh(S.hour)}  ${T.scenario.toLowerCase()} ${eur(D.sk.price[S.hour])}   ${T.reference.toLowerCase()} ${eur(R.sk.price[S.hour])}`;
+}
+
+/* ---------------- Slovak supply chart ---------------- */
+function skParts(sk, h) {
+  const other = sk.hydro[h] + sk.pumpGen[h] + sk.bio[h] + sk.industrial[h];
+  return { nuclear: sk.nuclear[h], gas: sk.gas[h], hydro: other, solar: sk.solar[h], peak: Math.max(0, sk.net[h]) };
+}
+function renderSupply() {
+  const el = $('#c-supply'), idx = seasonIdx();
+  const w = width(el), h = 256, m = { l: 36, r: 10, t: 18, b: 26 };
+  const D = scn.seasons[idx], sk = D.sk;
+  let ymax = 0;
+  for (let i = 0; i < 24; i++) { const p = skParts(sk, i); ymax = Math.max(ymax, p.nuclear + p.gas + p.hydro + p.solar + p.peak, sk.load[i] + sk.pump[i]); }
+  const t = niceTicks(0, ymax * 1.05, 5), y1 = t[t.length - 1];
+  const X = x => m.l + x / 24 * (w - m.l - m.r), Y = v => m.t + (1 - v / y1) * (h - m.t - m.b);
+  const bw = (w - m.l - m.r) / 24;
+  let s = '';
+  t.forEach(v => { s += `<line class="${v === 0 ? 'axisline' : 'gridline'}" x1="${m.l}" x2="${w - m.r}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${m.l - 6}" y="${Y(v) + 4}" text-anchor="end">${f(v, v % 1 ? 1 : 0)}</text>`; });
+  for (let i = 0; i <= 24; i += 3) s += `<text x="${X(i)}" y="${h - 6}" text-anchor="${i === 0 ? 'start' : i === 24 ? 'end' : 'middle'}">${i === 24 ? '24' : (i < 10 ? '0' : '') + i}</text>`;
+  for (let i = 0; i < 24; i++) {
+    const p = skParts(sk, i); let acc = 0;
+    SK_ORDER.forEach(k => {
+      const v = p[k]; if (v <= 0.0005) return;
+      s += `<rect x="${X(i) + 1}" y="${Y(acc + v)}" width="${Math.max(1, bw - 2)}" height="${Math.max(0, Y(acc) - Y(acc + v))}" fill="${ENT[k].c}" stroke="var(--surface)" stroke-width="1.5"/>`;
+      acc += v;
+    });
+  }
+  s += `<text x="${m.l - 6}" y="9" text-anchor="end">GW</text>`;
+  const line = sk.load.map((v, i) => (i === 0 ? 'M' : 'L') + (X(i) + bw / 2).toFixed(1) + ' ' + Y(v + sk.pump[i]).toFixed(1)).join(' ');
+  s += `<path d="${line}" fill="none" stroke="var(--ink)" stroke-width="2"/>`;
+  s += `<rect x="${X(S.hour)}" y="${m.t}" width="${bw}" height="${h - m.t - m.b}" fill="none" stroke="var(--accent)" stroke-width="2"/>`;
+  el.innerHTML = `<svg width="${w}" height="${h}" role="img" aria-label="${T.aria_supplyChart}">${s}</svg>`;
+  el._m = m;
+  $('#supply-sub').textContent = tp('supplySub', { day: T.dayName[S.season] });
+  const p = skParts(sk, S.hour), dem = sk.load[S.hour] + sk.pump[S.hour];
+  $('#supply-readout').textContent = tp('supplyReadout', { h: hh(S.hour), dem: f(dem, 2), nuc: f(p.nuclear, 2), gas: f(p.gas, 2), sol: f(p.solar, 2),
+    net: sk.net[S.hour] >= 0 ? T.import : T.export, nv: f(Math.abs(sk.net[S.hour]), 2) });
+}
+
+/* ---------------- Central European mix ---------------- */
+function mixShares(D) {
+  const g = D.genSum, mx = D.mix;
+  return { nuclear: mx.nuclear / g, gas: mx.gas / g, hydro: (mx.hydro + mx.bio) / g, solar: mx.solar / g,
+           peak: mx.peak / g, wind: mx.wind / g, coal: mx.coal / g, lignite: mx.lignite / g };
+}
+function renderMix() {
+  const el = $('#c-mix'), idx = seasonIdx();
+  const w = width(el), rowH = 30, h = 2 * rowH + 36, lab = 92;
+  const A = mixShares(ref.seasons[idx]), B = mixShares(scn.seasons[idx]);
+  let s = '';
+  [[T.reference, A, 6], [T.scenario, B, rowH + 18]].forEach(([name, sh, y]) => {
+    s += `<text x="0" y="${y + rowH / 2 + 4}" class="t-ink">${name}</text>`;
+    let x = lab; const full = w - lab - 4;
+    REGION_ORDER.forEach(k => {
+      const ww = sh[k] * full; if (ww < 0.5) return;
+      s += `<rect x="${x}" y="${y}" width="${Math.max(0, ww)}" height="${rowH}" fill="${ENT[k].c}" stroke="var(--surface)" stroke-width="1.5"/>`;
+      x += ww;
+    });
+  });
+  el.innerHTML = `<svg width="${w}" height="${h}" role="img" aria-label="${T.aria_mixChart}">${s}</svg>`;
+  $('#mix-sub').textContent = tp('mixSub', { day: T.dayGen[S.season] });
+  $('#mixlist').innerHTML = REGION_ORDER.map(k =>
+    `<div class="mixrow"><i class="sw" style="background:${ENT[k].c}"></i><span>${ENT[k].n}</span><span class="n">${f(A[k] * 100, 1)}% <b>${f(B[k] * 100, 1)}%</b></span></div>`).join('') +
+    `<div class="mixrow" style="grid-column:1/-1"><span></span><span class="note">${T.mixNote}</span><span></span></div>`;
+}
+
+/* ---------------- merit order ---------------- */
+function stepPath(tiers, X, Y) {
+  let d = '';
+  tiers.forEach((t, i) => { d += (i === 0 ? 'M' : 'L') + X(t.start).toFixed(1) + ' ' + Y(t.mc).toFixed(1) + ' L' + X(t.end).toFixed(1) + ' ' + Y(t.mc).toFixed(1) + ' '; });
+  return d;
+}
+function renderMerit() {
+  const el = $('#c-merit'), idx = seasonIdx();
+  const w = width(el), h = 280, m = { l: 40, r: 10, t: 18, b: 40 };
+  const D = scn.seasons[idx].day, R = ref.seasons[idx].day;
+  const xmax = Math.ceil(Math.max(D.stack.total, R.stack.total) / 10) * 10, ymax = 220;
+  const X = v => m.l + Math.max(0, v) / xmax * (w - m.l - m.r), Y = v => m.t + (1 - Math.min(v, ymax) / ymax) * (h - m.t - m.b);
+  const col = id => (id === 'ccgt' || id === 'ogt') ? ENT.gas.c : ENT[id].c;
+  let s = '';
+  [0, 50, 100, 150, 200].forEach(v => { s += `<line class="${v === 0 ? 'axisline' : 'gridline'}" x1="${m.l}" x2="${w - m.r}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${m.l - 6}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`; });
+  for (let v = 0; v <= xmax; v += 20) s += `<text x="${X(v)}" y="${h - 22}" text-anchor="middle">${v}</text>`;
+  s += `<text x="${(m.l + w - m.r) / 2}" y="${h - 4}" text-anchor="middle">${T.meritAxis}</text><text x="${m.l - 6}" y="9" text-anchor="end">${T.uMWh}</text>`;
+  D.stack.tiers.forEach(t => {
+    s += `<rect x="${X(t.start)}" y="${Y(t.mc)}" width="${Math.max(0, X(t.end) - X(t.start))}" height="${Math.max(0, Y(0) - Y(t.mc))}" fill="${col(t.id)}" opacity="${t.id === 'ogt' ? .62 : 1}" stroke="var(--surface)" stroke-width="1.5"/>`;
+  });
+  s += `<path d="${stepPath(R.stack.tiers, X, Y)}" fill="none" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="4 3"/>`;
+  const rS = D.R[S.hour], rR = R.R[S.hour];
+  const lineAt = (r, dash, wd) => `<line x1="${X(r)}" x2="${X(r)}" y1="${m.t}" y2="${Y(0)}" stroke="var(--accent)" stroke-width="${wd}" stroke-dasharray="${dash}"/>`;
+  s += lineAt(rR, '3 3', 1.5) + lineAt(rS, '', 2.5);
+  const pS = D.price[S.hour];
+  s += `<circle cx="${X(rS)}" cy="${Y(Math.max(0, pS))}" r="5" fill="var(--accent)" stroke="var(--surface)" stroke-width="2"/>`;
+  el.innerHTML = `<svg width="${w}" height="${h}" role="img" aria-label="${T.aria_meritChart}">${s}</svg>`;
+  const marg = (Rv, stack) => { if (Rv <= 0) return T.surplus; const k = stack.tiers.find(x => Rv <= x.end); return k ? T.tier[k.id] : T.scarcity; };
+  $('#merit-readout').textContent = tp('meritReadout', { h: hh(S.hour), need: f(Math.max(0, rS)), nref: f(Math.max(0, rR)), p: eur(pS), pref: eur(R.price[S.hour]), by: marg(rS, D.stack) });
+  $('#merit-legend').innerHTML =
+    ['lignite', 'coal', 'gas', 'peak'].map(k => `<span><i class="sw" style="background:${ENT[k].c}"></i>${ENT[k].n}</span>`).join('') +
+    `<span><i class="sw dash"></i>${T.refStack}</span><span><i class="sw line"></i>${T.demandHour}</span>`;
+}
+
+/* ---------------- season table ---------------- */
+function renderTable() {
+  const cols = SEASONS.map((s, i) => ({ h: T.seasonBtn[s.id], D: scn.seasons[i], R: ref.seasons[i] }));
+  const y = scn.year, r = ref.year;
+  const rows = [
+    [T.t_avgScn, c => f(c.D.avgPrice), f(y.avgPrice)],
+    [T.t_avgRef, c => f(c.R.avgPrice), f(r.avgPrice)],
+    [T.t_change, c => sgn(c.D.avgPrice - c.R.avgPrice), sgn(y.avgPrice - r.avgPrice), 'sep'],
+    [T.t_high, c => f(c.D.maxPrice), f(y.maxP)],
+    [T.t_low, c => f(c.D.minPrice), f(y.minP)],
+    [T.t_coal, c => f(c.D.fossilCoalShare * 100, 1), f(y.coalShare * 100, 1), 'sep'],
+    [T.t_imp, c => f(c.D.skImportShare * 100, 1), f(y.skImportShare * 100, 1)],
+    [T.t_int, c => f(c.D.intensity), f(y.regIntensity)],
+    [T.t_intSk, c => f((c.D.skCO2 + c.D.skImpCO2) / c.D.skLoad * 1000), f(y.skConsumptionIntensity)]
+  ];
+  let html = '<table><thead><tr><th></th>' + cols.map(c => `<th>${c.h}</th>`).join('') + `<th>${T.year}</th></tr></thead><tbody>`;
+  rows.forEach(rw => { html += `<tr class="${rw[3] || ''}"><td>${rw[0]}</td>` + cols.map(c => `<td>${rw[1](c)}</td>`).join('') + `<td>${rw[2]}</td></tr>`; });
+  $('#seasontable').innerHTML = html + '</tbody></table>';
+}
+
+/* ---------------- winners and losers ---------------- */
+function renderTiles() {
+  const y = scn.year, r = ref.year;
+  const dp = y.avgPrice - r.avgPrice;
+  const ind = v => v.avgPrice * 0.876;            // M EUR for 100 MW flat (0.876 TWh)
+  const ft = (a, b) => tp('fromTo', { a: a, b: b });
+  const tiles = [
+    [T.tl1, ft(eurM(r.nucRevenueM), eurM(y.nucRevenueM)), tp('tl1t', { cap: f(y.nucCapture), rcap: f(r.nucCapture), d: signedEurM(y.nucRevenueM - r.nucRevenueM) })],
+    [T.tl2, ft(eurM(ind(r)), eurM(ind(y))), tp('tl2t', { d: signedEurM(ind(y) - ind(r), 1) })],
+    [T.tl3, sgn(dp / 10, 1) + ' ' + T.cKwh, T.tl3t],
+    [T.tl4, ft(eurBn(r.ligniteMarginBn, 1), eurBn(y.ligniteMarginBn, 1)), T.tl4t],
+    [T.tl5, ft(eurBn(r.coalMarginBn, 1), eurBn(y.coalMarginBn, 1)), T.tl5t],
+    [T.tl6, ft(T.about + ' ' + eurBn(40, 0), eurBn(y.stateRevenueBn, 0)), T.tl6t]
+  ];
+  $('#tiles').innerHTML = tiles.map(t => `<div class="tile"><h3>${t[0]}</h3><div class="big">${t[1]}</div><p>${t[2]}</p></div>`).join('');
+}
+
+/* ---------------- hourly table ---------------- */
+function renderHourly() {
+  const idx = seasonIdx(), D = scn.seasons[idx], R = ref.seasons[idx], sk = D.sk;
+  let html = '<table><thead><tr>' + T.hCols.map(c => `<th>${c}</th>`).join('') + '</tr></thead><tbody>';
+  for (let i = 0; i < 24; i++) {
+    const p = skParts(sk, i);
+    html += `<tr><td>${hh(i)}</td><td>${f(sk.price[i])}</td><td>${f(R.sk.price[i])}</td><td>${f(sk.load[i] + sk.pump[i], 2)}</td><td>${f(p.nuclear, 2)}</td><td>${f(p.gas, 2)}</td><td>${f(p.hydro, 2)}</td><td>${f(p.solar, 2)}</td><td>${f(sk.net[i], 2)}</td></tr>`;
+  }
+  $('#hourlytable').innerHTML = html + '</tbody></table>';
+}
+
+function renderLegends() {
+  $('#supply-legend').innerHTML = SK_ORDER.map(k => `<span><i class="sw" style="background:${ENT[k].c}"></i>${k === 'peak' ? T.netImports : (k === 'hydro' ? T.hydroOther : ENT[k].n)}</span>`).join('') +
+    `<span><i class="sw" style="height:0;width:18px;border-top:2px solid var(--ink);border-radius:0"></i>${T.demandPump}</span>`;
+}
+
+function setHour(h) {
+  S.hour = h; syncControls(); renderPrice(); renderSupply(); renderMerit();
+}
+function update() {
+  compute(); syncControls(); renderHeadline(); renderKPIs(); renderPrice(); renderSupply(); renderMix(); renderMerit(); renderTable(); renderTiles(); renderHourly();
+}
+function wireHover() {
+  ['#c-price', '#c-supply'].forEach(id => {
+    const el = $(id);
+    const fn = e => { if (!el._m) return; const hr = hourFromEvent(e, el.firstElementChild || el, el._m); if (hr !== S.hour) setHour(hr); };
+    el.addEventListener('pointermove', fn);
+    el.addEventListener('pointerdown', fn);
+  });
+}
+
+buildControls(); wireHover(); renderLegends(); update();
+let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { renderPrice(); renderSupply(); renderMix(); renderMerit(); }, 120); });
+})();
+
+</script>
+
+</body>
+</html>
